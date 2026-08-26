@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title">
+  <title id="title">Agenith interface preview</title>
+  <defs><radialGradient id="g" cx="80%" cy="0" r="70%"><stop stop-color="#634bff" stop-opacity=".5"/><stop offset="1" stop-color="#0b0d12" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1200" height="650" rx="24" fill="#0b0d12"/><rect width="1200" height="650" rx="24" fill="url(#g)"/>
+  <rect x="96" y="66" width="32" height="32" rx="9" fill="#d8ff5a"/><text x="112" y="89" text-anchor="middle" font-family="Georgia" font-size="20" font-weight="700" fill="#10120d">A</text><text x="140" y="89" font-family="Arial" font-size="19" font-weight="700" fill="#f4f6fa">Agenith</text>
+  <text x="96" y="157" font-family="Arial" font-size="11" font-weight="700" letter-spacing="2.5" fill="#a7adbc">MODULAR AI AGENT</text>
+  <text x="96" y="232" font-family="Arial" font-size="62" font-weight="700" fill="#f4f6fa">Görevini anlat.</text><text x="96" y="300" font-family="Georgia" font-size="70" font-style="italic" fill="#d8ff5a">Agenith çözer.</text>
+  <text x="96" y="345" font-family="Arial" font-size="17" fill="#a7adbc">İsteğini yaz. Gerektiğinde bir belge ekle.</text>
+  <rect x="96" y="405" width="790" height="178" rx="20" fill="#151922" stroke="#343b48"/><text x="126" y="442" font-family="Arial" font-size="11" font-weight="700" letter-spacing="1.6" fill="#a7adbc">İSTEĞİN</text><text x="126" y="485" font-family="Arial" font-size="17" fill="#697588">Bu raporu 5 maddede özetle veya Python'da decorator nedir?</text><path d="M126 523h730" stroke="#323945"/>
+  <circle cx="143" cy="551" r="13" fill="none" stroke="#758090"/><path d="M143 544v14m-7-7h14" stroke="#cbd2dc" stroke-width="2" stroke-linecap="round"/><text x="168" y="556" font-family="Arial" font-size="14" fill="#cbd2dc">Belge ekle</text><rect x="746" y="533" width="110" height="38" rx="9" fill="#d8ff5a"/><text x="801" y="558" text-anchor="middle" font-family="Arial" font-size="14" font-weight="700" fill="#10120d">Gönder ↗</text>
+</svg>
