@@ -14,6 +14,10 @@ env/
 # Environment Variables
 .env
 
+# Local application database
+agenith.db
+*.sqlite3
+
 # macOS
 .DS_Store
 

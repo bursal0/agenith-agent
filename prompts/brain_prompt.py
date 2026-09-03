@@ -1,47 +1,31 @@
-from core.base_tool import BaseTool
+from models.conversation_state import ConversationMessage
 from models.tool_result import ToolResult
 
 
-def build_routing_prompt(user_input: str, tools: list[BaseTool]) -> str:
-    tool_descriptions = "\n".join(
-        f"- {tool.name}: {tool.description}" for tool in tools
+def build_routing_prompt(
+    user_input: str,
+    conversation_messages: list[ConversationMessage],
+) -> str:
+    history = "\n".join(
+        f"{message.role.value}: {message.content}"
+        for message in conversation_messages
     )
 
-    if not tool_descriptions:
-        tool_descriptions = "- No tools are available."
+    if not history:
+        history = "No prior conversation is available."
 
     return f"""
 You are the routing brain of an AI agent framework.
 
-User request:
+Conversation history:
+{history}
+
+Current user request:
 {user_input}
 
-Available tools:
-{tool_descriptions}
-
-Choose exactly one decision:
-- USE_TOOL: use one available tool. Return its exact name in tool_name.
-- DIRECT_RESPONSE: answer the user directly when no tool is needed.
-- ASK_USER: ask for the missing information required to continue.
-
-Return only valid JSON in one of these formats:
-{{
-  "decision": "USE_TOOL",
-  "tool_name": "an_available_tool_name",
-  "response": null
-}}
-
-{{
-  "decision": "DIRECT_RESPONSE",
-  "tool_name": null,
-  "response": "your answer"
-}}
-
-{{
-  "decision": "ASK_USER",
-  "tool_name": null,
-  "response": "your question"
-}}
+Use an available function when it is required to fulfil the request.
+If no function is needed, answer the user directly in plain text.
+If a required detail is missing, ask the user a concise question in plain text.
 """.strip()
 
 
@@ -64,7 +48,7 @@ Do not select or request another tool.
 Return only valid JSON in this format:
 {{
   "decision": "DIRECT_RESPONSE",
-  "tool_name": null,
+  "tool_call": null,
   "response": "your final response"
 }}
 """.strip()

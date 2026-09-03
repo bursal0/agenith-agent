@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from agent.orchestrator import Orchestrator
 from core.exceptions import (
+    AgentLoopLimitError,
     DuplicateToolError,
     InvalidBrainResponseError,
     LLMServiceError,
@@ -23,10 +24,11 @@ def create_router(orchestrator: Orchestrator) -> APIRouter:
     @router.post("/ask", response_model=AskResponse)
     async def ask(
         message: Annotated[str, Form()],
+        session_id: Annotated[str | None, Form()] = None,
         file: Annotated[UploadFile | None, File()] = None,
     ) -> AskResponse:
         try:
-            request = AskRequest(message=message)
+            request = AskRequest(message=message, session_id=session_id)
         except ValidationError as error:
             raise HTTPException(
                 status_code=422,
@@ -48,17 +50,22 @@ def create_router(orchestrator: Orchestrator) -> APIRouter:
 
             context = Context(
                 user_input=request.message,
+                session_id=request.session_id or str(uuid4()),
                 pdf_path=str(pdf_path) if pdf_path is not None else None,
             )
             agent_response = await orchestrator.run(context)
 
-            return AskResponse(response=agent_response.response)
+            return AskResponse(
+                response=agent_response.response,
+                session_id=context.session_id,
+            )
         except LLMServiceError as error:
             raise HTTPException(
                 status_code=502,
                 detail="Language model service is unavailable.",
             ) from error
         except (
+            AgentLoopLimitError,
             ToolNotFoundError,
             DuplicateToolError,
             InvalidBrainResponseError,

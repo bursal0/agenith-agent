@@ -2,6 +2,7 @@ import asyncio
 
 from config.settings import Settings
 from models.context import Context
+from models.tool_arguments import DocumentAnalysisArguments, PdfQAArguments
 from tools.document_analysis import DocumentAnalysisTool
 from tools.pdf_qa import PDFQATool
 
@@ -48,7 +49,10 @@ def test_pdf_qa_tool_answers_using_fake_services() -> None:
     )
 
     result = asyncio.run(
-        tool.execute(Context(user_input="Ana fikir ne?", pdf_path="test.pdf"))
+        tool.execute(
+            Context(user_input="Ana fikir ne?", pdf_path="test.pdf"),
+            PdfQAArguments(question="Ana fikir ne?"),
+        )
     )
 
     assert result.success is True
@@ -61,7 +65,10 @@ def test_document_analysis_tool_analyzes_chunks_and_combines_them() -> None:
     tool = DocumentAnalysisTool(FakePDFLoader(), llm_service, build_settings())
 
     result = asyncio.run(
-        tool.execute(Context(user_input="Belgeyi ozetle.", pdf_path="test.pdf"))
+        tool.execute(
+            Context(user_input="Belgeyi ozetle.", pdf_path="test.pdf"),
+            DocumentAnalysisArguments(instruction="Belgeyi ozetle."),
+        )
     )
 
     assert result.success is True
@@ -76,7 +83,12 @@ def test_pdf_tools_require_a_pdf_path() -> None:
         build_settings(),
     )
 
-    result = asyncio.run(tool.execute(Context(user_input="Soru")))
+    result = asyncio.run(
+        tool.execute(
+            Context(user_input="Soru"),
+            PdfQAArguments(question="Soru"),
+        )
+    )
 
     assert result.success is False
     assert result.error == "A PDF file is required for this request."

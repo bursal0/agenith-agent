@@ -6,6 +6,13 @@ const submitButton = document.querySelector("#submit-button");
 const answerPanel = document.querySelector("#answer-panel");
 const answer = document.querySelector("#answer");
 const status = document.querySelector("#status");
+const sessionStorageKey = "agenith_session_id";
+
+let sessionId = localStorage.getItem(sessionStorageKey);
+if (!sessionId) {
+  sessionId = crypto.randomUUID();
+  localStorage.setItem(sessionStorageKey, sessionId);
+}
 
 fileInput.addEventListener("change", () => {
   const [file] = fileInput.files;
@@ -23,6 +30,7 @@ form.addEventListener("submit", async (event) => {
 
   const formData = new FormData();
   formData.append("message", message);
+  formData.append("session_id", sessionId);
   if (fileInput.files[0]) {
     formData.append("file", fileInput.files[0]);
   }
@@ -36,6 +44,11 @@ form.addEventListener("submit", async (event) => {
 
     if (!response.ok) {
       throw new Error(data.detail || "İstek işlenemedi.");
+    }
+
+    if (data.session_id) {
+      sessionId = data.session_id;
+      localStorage.setItem(sessionStorageKey, sessionId);
     }
 
     answer.textContent = data.response;

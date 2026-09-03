@@ -9340,3 +9340,204 @@ Bu özellikler mevcut composition root yaklaşımı korunarak eklenebilir.
 - `api.endpoints` router'ı FastAPI application'a bağlanacaktır.
 - Uygulama runtime tarafından `app` instance'ı üzerinden başlatılacaktır.
 - `main.py` içerisinde request başına çalışan business logic bulunmayacaktır.
+
+---
+
+# 31. V2 AGENT RUNTIME: NATIVE FUNCTION CALLING
+
+## Amaç
+
+V2, LLM'den tool adı içeren serbest JSON istemek yerine sağlayıcının native
+function-calling mekanizmasını kullanacaktır. Model yalnızca yapılandırılmış
+bir `ToolCall` üretir; Tool'un çalıştırılması her zaman Orchestrator tarafından
+yapılır.
+
+## Yeni Veri Kontratları
+
+- `ToolDefinition`: Tool adı, açıklaması ve JSON Schema parametre sözleşmesi.
+- `ToolCall`: modelin ürettiği `call_id`, tool adı ve argümanları.
+- Tool'a özel Pydantic argüman modelleri: örneğin `PdfQAArguments`.
+- `LLMResponse`: sağlayıcıdan gelen metin veya native tool call listesinin
+  framework-bağımsız temsili.
+
+## Sorumluluk Dağılımı
+
+- `BaseTool`, kendi argüman şemasını `ToolDefinition`a dönüştürür; Gemini SDK
+  türlerini bilmez.
+- `LLMService`, framework tanımlarını Gemini `FunctionDeclaration`larına
+  dönüştürür ve otomatik tool çalıştırmayı kapatır.
+- `Brain`, metin yanıtı ile native tool çağrısı arasında karar modeli üretir.
+- `Orchestrator`, Registry üzerinden Tool'u alır, argümanları Pydantic ile
+  doğrular ve Tool'u çalıştırır.
+
+## İlk Sürüm Sınırı
+
+Native function-calling v2.1'de her model turunda en fazla bir tool call
+işlenir. Multi-step Agent Loop ve AgentRunState sonraki sürümde eklenecektir.
+
+---
+
+# 32. V2.2 AGENT STATE CONTRACT
+
+## State Türleri
+
+- `AgentRunState`: Yalnızca tek bir HTTP request boyunca yaşayan çalışma
+  durumudur. `session_id`, adım sayısı, tool execution kayıtları ve run
+  durumunu taşır.
+- `ConversationState`: Aynı `session_id` için birden fazla request boyunca
+  yaşayacak konuşma geçmişidir.
+
+## Veri Modelleri
+
+- `ToolExecution`, bir `ToolCall` ile buna ait `ToolResult`ı birlikte saklar.
+- `RunStatus`, yalnızca `RUNNING`, `COMPLETED`, `MAX_STEPS_REACHED` veya
+  `FAILED` değerlerini kabul eder.
+- `ConversationMessage`, yalnızca `user` veya `assistant` rolü ve boş olmayan
+  metin içerebilir.
+
+## Sınırlar
+
+State; PDF dosya yolunu, PDF metnini, FAISS index'ini, embedding vektörlerini,
+service veya tool instance'larını saklamaz. `AgentRunState` kalıcı storage'a
+yazılmaz; yalnızca `ConversationState` sonraki MemoryManager aşamasında
+session bazlı storage'a kaydedilecektir.
+
+---
+
+# 33. V2.3 CONTROLLED AGENT LOOP
+
+## Akış
+
+`Orchestrator`, bir `AgentRunState` oluşturarak Brain'i tekrar eden turlarda
+çağırır. Brain metin döndürürse run `COMPLETED` olur ve biter. Brain native
+`ToolCall` döndürürse Orchestrator Tool'u Registry'den alır, argümanlarını
+doğrular, Tool'u çalıştırır ve oluşan `ToolExecution`ı RunState'e ekler.
+
+## Gemini Function Response
+
+Her yeni Brain turunda `LLMService`, önceki `ToolExecution` kayıtlarını Gemini
+`function_call` ve buna karşılık gelen `function_response` mesajları olarak
+gönderir. Başarılı Tool sonucu `output`, başarısız Tool sonucu `error` alanı
+ile iletilir.
+
+## Güvenlik Sınırı
+
+`Settings.max_agent_steps` varsayılan olarak 4, minimum 1 ve maksimum 8'dir.
+Limit yalnız yeni bir Tool çalıştırılmadan önce kontrol edilir. Böylece son
+izinli Tool sonucundan sonra modelin nihai metin üretmesine izin verilir. Limit
+aşıldığında `AgentLoopLimitError` fırlatılır ve run durumu
+`MAX_STEPS_REACHED` olur.
+
+---
+
+# 34. V2.4 CONVERSATION MEMORY
+
+## Storage Katmanı
+
+`ConversationStore`, `load(session_id)` ve `save(state)` kontratını tanımlar.
+İlk implementasyon `InMemoryConversationStore`dur; state uygulama çalışırken
+bir sözlükte tutulur ve uygulama kapandığında silinir. Store, hem yüklemede hem
+kaydetmede deep copy kullanır; çağıran katman storage içindeki nesneyi dolaylı
+olarak değiştiremez.
+
+## MemoryManager
+
+`MemoryManager`, Orchestrator'ın hafızaya erişebileceği tek bileşendir.
+Orchestrator request başında state'i yükler, nihai yanıt oluştuğunda user ve
+assistant mesajlarını ekleyip state'i kaydeder. Tool instance'ları, PDF yolu,
+PDF metni ve `AgentRunState` kalıcı konuşma hafızasına yazılmaz.
+
+## Session ve History Window
+
+Frontend bir `crypto.randomUUID()` üretip `localStorage`da saklar ve her
+`/ask` isteğinde `session_id` olarak gönderir. API aynı ID'yi response içinde
+geri döndürür. `Settings.max_conversation_messages` varsayılan 10, minimum 2,
+maksimum 50'dir; MemoryManager yalnız son mesajları saklar.
+
+---
+
+# 35. V3 PERSISTENCE FOUNDATION
+
+## Amaç
+
+V3'ün ilk adımı, anonim ve yalnızca RAM'de yaşayan konuşma state'inin yerine
+kullanıcıya ait kalıcı konuşmalar için ilişkisel veri temelini kurmaktır.
+İlk geliştirme veritabanı SQLite'tır; model ve erişim katmanı ileride
+PostgreSQL'e geçirilebilecek şekilde SQLAlchemy 2.0 ORM üzerinde kurulacaktır.
+
+## Veri Modeli
+
+- `User`: benzersiz e-posta, yalnızca parola hash'i ve oluşturulma zamanı.
+- `Conversation`: bir `User`a ait başlık ve oluşturulma/güncellenme zamanları.
+- `Message`: bir `Conversation`a ait `user` veya `assistant` rolü, içerik ve
+  oluşturulma zamanı.
+
+İlişkiler `User 1—N Conversation 1—N Message` şeklindedir. `Conversation`
+kaydı sahipsiz, `Message` kaydı ise konuşmasız olamaz. Kullanıcı silinirse
+konuşmaları; konuşma silinirse mesajları ilişki üzerinden silinecek biçimde
+tasarlanır.
+
+## Sınırlar
+
+- `password_hash` dışında hiçbir zaman düz metin parola saklanmaz.
+- Yerel `agenith.db` dosyası `.gitignore` içindedir ve Git'e eklenmez.
+- Bu aşama yalnız tablo şeması ve bağlantı yardımcılarını kurar; auth endpoint'i,
+  kalıcı `ConversationStore` ve UI entegrasyonu sonraki aşamalardadır.
+- `create_all_tables()` yalnız yerel ilk kurulum yardımcısıdır. Canlı ortamda
+  şema değişiklikleri ileride migration aracılığıyla yönetilecektir.
+
+---
+
+# 36. V3 REPOSITORY LAYER
+
+## Sorumluluklar
+
+- `UserRepository`, kullanıcıyı ID veya e-posta ile bulur ve yeni kullanıcı
+  kaydını oluşturur.
+- `ConversationRepository`, konuşma oluşturur, yalnız sahibi olan kullanıcı
+  için konuşma getirir, kullanıcının konuşmalarını en güncelten eskiye listeler
+  ve konuşmaya mesaj ekler.
+- Repository'ler `Session` alır; `commit()` veya HTTP hata yönetimi yapmaz.
+  Transaction'ın tamamlanması veya geri alınması bir sonraki service katmanının
+  sorumluluğudur.
+
+## Sahiplik Sınırı
+
+Bir konuşma yalnız `conversation_id` ile yüklenmez. Her erişim sorgusu
+`conversation_id` ile birlikte giriş yapmış kullanıcının `user_id` değerini
+kontrol eder. Böylece başka bir kullanıcının tahmin edilen konuşma ID'siyle
+okunması veya değiştirilmesi engellenir.
+
+## Mesaj Zamanı
+
+Yeni mesaj eklendiğinde repository ilgili `Conversation.updated_at` alanını
+UTC zamanı ile günceller. Sohbet listesi bu alana göre azalan sıralanır.
+
+---
+
+# 37. V3 AUTHENTICATION CORE
+
+## Katmanlar
+
+- `RegisterRequest` ve `LoginRequest`, HTTP'den bağımsız Pydantic giriş
+  sözleşmeleridir. E-posta normalize edilir, kayıt parolası 12–128 karakter
+  aralığında olmalıdır.
+- `PasswordService`, `pwdlib`in önerilen Argon2 ayarını kullanarak parola hash'i
+  üretir ve doğrular. Düz parola kalıcı storage'a yazılmaz.
+- `AuthService`, yinelenen e-posta kontrolünü, parola hash'ini, kullanıcı
+  oluşturmayı ve transaction commit/rollback davranışını yönetir.
+- `TokenService`, kısa ömürlü HS256 imzalı JWT üretir ve doğrular. Token'ın
+  `sub` alanında yalnız kullanıcı ID'si, `exp` alanında son geçerlilik zamanı
+  bulunur.
+
+## Güvenlik Sınırları
+
+- Girişte kullanıcı bulunamaması ile yanlış parola aynı
+  `InvalidCredentialsError` sonucunu üretir. Kullanıcı bulunamadığında da
+  benzer hash maliyeti çalıştırılır; e-posta varlığını zaman farkından çıkarma
+  olasılığı azaltılır.
+- JWT imzalıdır fakat şifreli kabul edilmez; token içine parola, parola hash'i,
+  API anahtarı veya hassas bilgi yazılmaz.
+- HS256 anahtarı UTF-8 olarak en az 32 bayt olmalıdır.
+- Bu aşama auth iş mantığını test eder; JWT secret ayarı, HttpOnly cookie,
+  FastAPI endpoint'leri ve `current_user` dependency'si sonraki aşamadadır.

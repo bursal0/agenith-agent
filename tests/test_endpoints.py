@@ -36,7 +36,8 @@ def test_ask_returns_orchestrator_response() -> None:
     )
 
     assert response.status_code == 200
-    assert response.json() == {"response": "Yanıt: Merhaba"}
+    assert response.json()["response"] == "Yanıt: Merhaba"
+    assert response.json()["session_id"]
 
 
 def test_ask_uses_and_deletes_uploaded_pdf() -> None:

@@ -2,6 +2,8 @@ from enum import Enum
 
 from pydantic import BaseModel, model_validator
 
+from models.tool_call import ToolCall
+
 
 class DecisionType(str, Enum):
     DIRECT_RESPONSE = "DIRECT_RESPONSE"
@@ -11,7 +13,7 @@ class DecisionType(str, Enum):
 
 class BrainResponse(BaseModel):
     decision: DecisionType
-    tool_name: str | None = None
+    tool_call: ToolCall | None = None
     response: str | None = None
 
     @model_validator(mode="after")
@@ -22,15 +24,15 @@ class BrainResponse(BaseModel):
                     "DIRECT_RESPONSE requires a non-empty response."
                 )
 
-            if self.tool_name is not None:
+            if self.tool_call is not None:
                 raise ValueError(
-                    "DIRECT_RESPONSE must not contain tool_name."
+                    "DIRECT_RESPONSE must not contain tool_call."
                 )
 
         elif self.decision == DecisionType.USE_TOOL:
-            if self.tool_name is None or not self.tool_name.strip():
+            if self.tool_call is None:
                 raise ValueError(
-                    "USE_TOOL requires a non-empty tool_name."
+                    "USE_TOOL requires a tool_call."
                 )
 
             if self.response is not None:
@@ -44,9 +46,9 @@ class BrainResponse(BaseModel):
                     "ASK_USER requires a non-empty response."
                 )
 
-            if self.tool_name is not None:
+            if self.tool_call is not None:
                 raise ValueError(
-                    "ASK_USER must not contain tool_name."
+                    "ASK_USER must not contain tool_call."
                 )
 
         return self

@@ -1,5 +1,6 @@
 from core.base_tool import BaseTool
 from core.exceptions import DuplicateToolError, ToolNotFoundError
+from models.tool_definition import ToolDefinition
 
 
 class Registry:
@@ -27,3 +28,6 @@ class Registry:
 
     def list_tools(self) -> list[BaseTool]:
         return list(self._tools.values())
+
+    def list_definitions(self) -> list[ToolDefinition]:
+        return [tool.get_definition() for tool in self._tools.values()]

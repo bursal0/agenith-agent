@@ -1,6 +1,7 @@
 from config.settings import Settings
 from core.base_tool import BaseTool
 from models.context import Context
+from models.tool_arguments import PdfQAArguments
 from models.tool_result import ToolResult
 from prompts.pdf_qa_prompt import build_pdf_qa_prompt
 from services.embedding import EmbeddingService
@@ -12,6 +13,7 @@ from services.vector_store import VectorStore
 class PDFQATool(BaseTool):
     name = "pdf_qa"
     description = "Answers questions about an uploaded PDF document."
+    arguments_model = PdfQAArguments
 
     def __init__(
         self,
@@ -25,7 +27,11 @@ class PDFQATool(BaseTool):
         self._llm_service = llm_service
         self._settings = settings
 
-    async def execute(self, context: Context) -> ToolResult:
+    async def execute(
+        self,
+        context: Context,
+        arguments: PdfQAArguments,
+    ) -> ToolResult:
         if context.pdf_path is None:
             return ToolResult(
                 success=False,
@@ -46,13 +52,13 @@ class PDFQATool(BaseTool):
             vector_store = VectorStore()
             vector_store.build(embeddings, chunks)
 
-            query_embedding = self._embedding_service.embed(context.user_input)
+            query_embedding = self._embedding_service.embed(arguments.question)
             relevant_chunks = vector_store.search(
                 query_embedding,
                 k=self._settings.top_k,
             )
             prompt = build_pdf_qa_prompt(
-                question=context.user_input,
+                question=arguments.question,
                 relevant_chunks=relevant_chunks,
             )
         except Exception as error:

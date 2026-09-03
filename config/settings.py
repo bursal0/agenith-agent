@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     chunk_size: int = Field(default=8000, gt=0)
     chunk_overlap: int = Field(default=500, ge=0)
     top_k: int = Field(default=5, gt=0)
+    max_agent_steps: int = Field(default=4, ge=1, le=8)
+    max_conversation_messages: int = Field(default=10, ge=2, le=50)
 
     @field_validator("gemini_api_key", "model_name", "embedding_model_name")
     @classmethod

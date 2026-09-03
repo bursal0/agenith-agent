@@ -12,3 +12,19 @@ class InvalidBrainResponseError(Exception):
 
 class LLMServiceError(Exception):
     pass
+
+
+class AgentLoopLimitError(Exception):
+    pass
+
+
+class EmailAlreadyRegisteredError(Exception):
+    pass
+
+
+class InvalidCredentialsError(Exception):
+    pass
+
+
+class InvalidAccessTokenError(Exception):
+    pass

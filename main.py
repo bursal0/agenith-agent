@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from agent.brain import Brain
+from agent.memory_manager import MemoryManager
 from agent.orchestrator import Orchestrator
 from agent.registry import Registry
 from api.endpoints import create_router
@@ -12,6 +13,7 @@ from config.settings import Settings
 from services.embedding import EmbeddingService
 from services.llm import LLMService
 from services.pdf_loader import PDFLoader
+from memory.in_memory_conversation_store import InMemoryConversationStore
 from tools.document_analysis import DocumentAnalysisTool
 from tools.pdf_qa import PDFQATool
 
@@ -38,7 +40,17 @@ registry.register(pdf_qa_tool)
 registry.register(document_analysis_tool)
 
 brain = Brain(registry=registry, llm_service=llm_service)
-orchestrator = Orchestrator(brain=brain, registry=registry)
+conversation_store = InMemoryConversationStore()
+memory_manager = MemoryManager(
+    store=conversation_store,
+    max_messages=settings.max_conversation_messages,
+)
+orchestrator = Orchestrator(
+    brain=brain,
+    registry=registry,
+    max_agent_steps=settings.max_agent_steps,
+    memory_manager=memory_manager,
+)
 
 static_directory = Path(__file__).parent / "static"
 

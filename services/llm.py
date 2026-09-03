@@ -1,7 +1,12 @@
 from google import genai
+from google.genai import types
 
 from config.settings import Settings
 from core.exceptions import LLMServiceError
+from models.llm_response import LLMResponse
+from models.tool_call import ToolCall
+from models.tool_definition import ToolDefinition
+from models.tool_execution import ToolExecution
 
 
 class LLMService:
@@ -24,3 +29,86 @@ class LLMService:
             raise
         except Exception as error:
             raise LLMServiceError("Gemini request failed.") from error
+
+    async def generate_with_tools(
+        self,
+        prompt: str,
+        tool_definitions: list[ToolDefinition],
+        executions: list[ToolExecution],
+    ) -> LLMResponse:
+        declarations = [
+            types.FunctionDeclaration(
+                name=definition.name,
+                description=definition.description,
+                parameters_json_schema=definition.parameters,
+            )
+            for definition in tool_definitions
+        ]
+        config = types.GenerateContentConfig(
+            tools=[types.Tool(function_declarations=declarations)],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                disable=True
+            ),
+        )
+        contents = [
+            types.Content(role="user", parts=[types.Part(text=prompt)])
+        ]
+        for execution in executions:
+            contents.append(
+                types.Content(
+                    role="model",
+                    parts=[
+                        types.Part(
+                            function_call=types.FunctionCall(
+                                id=execution.tool_call.call_id,
+                                name=execution.tool_call.name,
+                                args=execution.tool_call.arguments,
+                            )
+                        )
+                    ],
+                )
+            )
+            function_response = (
+                {"output": execution.tool_result.output}
+                if execution.tool_result.success
+                else {"error": execution.tool_result.error}
+            )
+            contents.append(
+                types.Content(
+                    role="user",
+                    parts=[
+                        types.Part(
+                            function_response=types.FunctionResponse(
+                                id=execution.tool_call.call_id,
+                                name=execution.tool_call.name,
+                                response=function_response,
+                            )
+                        )
+                    ],
+                )
+            )
+
+        try:
+            response = await self._client.aio.models.generate_content(
+                model=self._model_name,
+                contents=contents,
+                config=config,
+            )
+            tool_calls = [
+                ToolCall(
+                    call_id=call.id,
+                    name=call.name or "",
+                    arguments=call.args or {},
+                )
+                for call in (response.function_calls or [])
+            ]
+            result = LLMResponse(text=response.text, tool_calls=tool_calls)
+
+            if result.text is None and not result.tool_calls:
+                raise LLMServiceError("Gemini returned an empty response.")
+
+            return result
+        except LLMServiceError:
+            raise
+        except Exception as error:
+            raise LLMServiceError("Gemini function-calling request failed.") from error

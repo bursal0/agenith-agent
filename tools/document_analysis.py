@@ -1,6 +1,7 @@
 from config.settings import Settings
 from core.base_tool import BaseTool
 from models.context import Context
+from models.tool_arguments import DocumentAnalysisArguments
 from models.tool_result import ToolResult
 from prompts.document_analysis_prompt import (
     build_chunk_analysis_prompt,
@@ -13,6 +14,7 @@ from services.pdf_loader import PDFLoader
 class DocumentAnalysisTool(BaseTool):
     name = "document_analysis"
     description = "Analyzes an uploaded PDF document as a whole."
+    arguments_model = DocumentAnalysisArguments
 
     def __init__(
         self,
@@ -24,7 +26,11 @@ class DocumentAnalysisTool(BaseTool):
         self._llm_service = llm_service
         self._settings = settings
 
-    async def execute(self, context: Context) -> ToolResult:
+    async def execute(
+        self,
+        context: Context,
+        arguments: DocumentAnalysisArguments,
+    ) -> ToolResult:
         if context.pdf_path is None:
             return ToolResult(
                 success=False,
@@ -46,9 +52,9 @@ class DocumentAnalysisTool(BaseTool):
             )
 
         chunks = self._split_text(text)
-        analyses = await self._analyze_chunks(context.user_input, chunks)
+        analyses = await self._analyze_chunks(arguments.instruction, chunks)
         final_prompt = build_final_analysis_prompt(
-            user_request=context.user_input,
+            user_request=arguments.instruction,
             analyses=analyses,
         )
         final_answer = await self._llm_service.generate(final_prompt)
