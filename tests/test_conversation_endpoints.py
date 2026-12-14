@@ -48,7 +48,31 @@ def seed_conversations(session_factory):
         conversations.add_message(older, "user", "İlk soru")
         newer = conversations.create_for_user(alice.id, "newer-session", "Yeni")
         conversations.add_message(newer, "user", "Yeni soru")
-        conversations.add_message(newer, "assistant", "Yeni cevap")
+        conversations.add_message(
+            newer,
+            "assistant",
+            "Yeni cevap [1]",
+            meta={
+                "sources": [
+                    {
+                        "index": 1,
+                        "document_id": 4,
+                        "filename": "rapor.pdf",
+                        "page": 2,
+                        "snippet": "metin",
+                        "score": 0.9,
+                    }
+                ],
+                "steps": [
+                    {
+                        "tool": "search_documents",
+                        "arguments": {"question": "soru"},
+                        "success": True,
+                        "summary": "1 passages retrieved",
+                    }
+                ],
+            },
+        )
         bob_conversation = conversations.create_for_user(
             bob.id,
             "bob-session",
@@ -97,7 +121,19 @@ def test_detail_returns_messages_in_order(tmp_path) -> None:
     ]
     assert [message["content"] for message in response.json()["messages"]] == [
         "Yeni soru",
-        "Yeni cevap",
+        "Yeni cevap [1]",
+    ]
+    user_message, assistant_message = response.json()["messages"]
+    assert user_message["sources"] == [] and user_message["steps"] == []
+    assert assistant_message["sources"][0]["filename"] == "rapor.pdf"
+    assert assistant_message["sources"][0]["page"] == 2
+    assert assistant_message["steps"] == [
+        {
+            "tool": "search_documents",
+            "arguments": {"question": "soru"},
+            "success": True,
+            "summary": "1 passages retrieved",
+        }
     ]
 
 

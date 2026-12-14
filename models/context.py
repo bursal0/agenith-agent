@@ -9,7 +9,8 @@ class Context(BaseModel):
     user_input: str
     user_id: int | None = Field(default=None, gt=0)
     session_id: str = Field(default_factory=lambda: str(uuid4()))
-    pdf_path: str | None = None
+    # Documents the user selected for this request; empty means whole library.
+    document_ids: list[int] = Field(default_factory=list)
     tool_result: ToolResult | None = None
 
     @field_validator("user_input")

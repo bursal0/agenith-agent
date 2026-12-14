@@ -7,6 +7,9 @@ class ToolResult(BaseModel):
     success: bool
     output: Any | None = None
     error: str | None = None
+    # Short human-readable description for the agent trace shown in the UI.
+    # It is not sent back to the LLM.
+    summary: str | None = None
 
     @model_validator(mode="after")
     def validate_result(self):

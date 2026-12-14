@@ -1,3 +1,5 @@
+from typing import Any
+
 from database.session import SessionFactory
 from memory.base_conversation_store import ConversationStore
 from models.conversation_state import (
@@ -5,7 +7,10 @@ from models.conversation_state import (
     ConversationState,
     MessageRole,
 )
-from repositories.conversation_repository import ConversationRepository
+from repositories.conversation_repository import (
+    ConversationRepository,
+    build_conversation_title,
+)
 
 
 class SQLAlchemyConversationStore(ConversationStore):
@@ -55,9 +60,18 @@ class SQLAlchemyConversationStore(ConversationStore):
                 resolved_user_id,
             )
             if conversation is None:
+                first_user_message = next(
+                    (
+                        message.content
+                        for message in messages
+                        if message.role == MessageRole.USER
+                    ),
+                    "",
+                )
                 conversation = repository.create_for_user(
                     resolved_user_id,
                     session_id=session_id,
+                    title=build_conversation_title(first_user_message),
                 )
 
             for message in messages:
@@ -65,9 +79,20 @@ class SQLAlchemyConversationStore(ConversationStore):
                     conversation,
                     role=message.role.value,
                     content=message.content,
+                    meta=self._build_meta(message),
                 )
 
             session.commit()
+
+    @staticmethod
+    def _build_meta(message: ConversationMessage) -> dict[str, Any] | None:
+        if message.role != MessageRole.ASSISTANT:
+            return None
+
+        return {
+            "sources": [source.model_dump() for source in message.sources],
+            "steps": [step.model_dump(mode="json") for step in message.steps],
+        }
 
     @staticmethod
     def _require_user_id(user_id: int | None) -> int:

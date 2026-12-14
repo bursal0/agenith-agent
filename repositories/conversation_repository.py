@@ -1,7 +1,24 @@
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from database.models import Conversation, Message, utc_now
+
+
+TITLE_MAX_CHARS = 60
+DEFAULT_TITLE = "New conversation"
+
+
+def build_conversation_title(first_message: str) -> str:
+    """Use the first user message, whitespace-collapsed, as a <=60 char title."""
+    title = " ".join(first_message.split())
+    if not title:
+        return DEFAULT_TITLE
+    if len(title) > TITLE_MAX_CHARS:
+        title = title[: TITLE_MAX_CHARS - 1].rstrip() + "…"
+
+    return title
 
 
 class ConversationRepository:
@@ -14,7 +31,7 @@ class ConversationRepository:
         self,
         user_id: int,
         session_id: str,
-        title: str = "New conversation",
+        title: str = DEFAULT_TITLE,
     ) -> Conversation:
         conversation = Conversation(
             user_id=user_id,
@@ -68,8 +85,9 @@ class ConversationRepository:
         conversation: Conversation,
         role: str,
         content: str,
+        meta: dict[str, Any] | None = None,
     ) -> Message:
-        message = Message(role=role, content=content)
+        message = Message(role=role, content=content, meta=meta)
         conversation.messages.append(message)
         conversation.updated_at = utc_now()
         self._session.flush()

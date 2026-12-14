@@ -63,7 +63,8 @@ class LLMService:
                                 id=execution.tool_call.call_id,
                                 name=execution.tool_call.name,
                                 args=execution.tool_call.arguments,
-                            )
+                            ),
+                            thought_signature=execution.tool_call.thought_signature,
                         )
                     ],
                 )
@@ -94,15 +95,8 @@ class LLMService:
                 contents=contents,
                 config=config,
             )
-            tool_calls = [
-                ToolCall(
-                    call_id=call.id,
-                    name=call.name or "",
-                    arguments=call.args or {},
-                )
-                for call in (response.function_calls or [])
-            ]
-            result = LLMResponse(text=response.text, tool_calls=tool_calls)
+            tool_calls, text = self._parse_parts(response)
+            result = LLMResponse(text=text, tool_calls=tool_calls)
 
             if result.text is None and not result.tool_calls:
                 raise LLMServiceError("Gemini returned an empty response.")
@@ -112,3 +106,29 @@ class LLMService:
             raise
         except Exception as error:
             raise LLMServiceError("Gemini function-calling request failed.") from error
+
+    @staticmethod
+    def _parse_parts(
+        response: types.GenerateContentResponse,
+    ) -> tuple[list[ToolCall], str | None]:
+        """Read tool calls (with their thought signatures) and text parts."""
+        tool_calls: list[ToolCall] = []
+        texts: list[str] = []
+        candidates = response.candidates or []
+        content = candidates[0].content if candidates else None
+
+        for part in (content.parts if content and content.parts else []):
+            if part.function_call is not None:
+                tool_calls.append(
+                    ToolCall(
+                        call_id=part.function_call.id,
+                        name=part.function_call.name or "",
+                        arguments=part.function_call.args or {},
+                        thought_signature=part.thought_signature,
+                    )
+                )
+            elif part.text and not part.thought:
+                texts.append(part.text)
+
+        text = "".join(texts) if texts else None
+        return tool_calls, text

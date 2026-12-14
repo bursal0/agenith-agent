@@ -18,6 +18,9 @@ env/
 agenith.db
 *.sqlite3
 
+# Uploaded documents and other local runtime data
+data/
+
 # macOS
 .DS_Store
 

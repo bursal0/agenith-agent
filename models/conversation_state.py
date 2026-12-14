@@ -2,6 +2,8 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator
 
+from models.agent_trace import AgentStep, SourceReference
+
 
 class MessageRole(str, Enum):
     USER = "user"
@@ -11,6 +13,9 @@ class MessageRole(str, Enum):
 class ConversationMessage(BaseModel):
     role: MessageRole
     content: str
+    # Transparency data of assistant messages (citations and tool trace).
+    sources: list[SourceReference] = Field(default_factory=list)
+    steps: list[AgentStep] = Field(default_factory=list)
 
     @field_validator("content")
     @classmethod

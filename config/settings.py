@@ -11,9 +11,15 @@ class Settings(BaseSettings):
     gemini_api_key: str
     model_name: str = "gemini-2.5-flash"
     embedding_model_name: str
-    chunk_size: int = Field(default=8000, gt=0)
-    chunk_overlap: int = Field(default=500, ge=0)
+    chunk_size: int = Field(default=1200, gt=0)
+    chunk_overlap: int = Field(default=200, ge=0)
     top_k: int = Field(default=5, gt=0)
+    rerank_candidates: int = Field(default=12, gt=0, le=50)
+    enable_llm_rerank: bool = True
+    analysis_group_chars: int = Field(default=8000, gt=0)
+    analysis_max_groups: int = Field(default=12, ge=1, le=50)
+    max_upload_mb: int = Field(default=20, gt=0, le=200)
+    upload_dir: str = "data/uploads"
     max_agent_steps: int = Field(default=4, ge=1, le=8)
     max_conversation_messages: int = Field(default=10, ge=2, le=50)
     database_url: str = "sqlite:///agenith.db"
@@ -29,6 +35,7 @@ class Settings(BaseSettings):
         "database_url",
         "jwt_secret_key",
         "auth_cookie_name",
+        "upload_dir",
     )
     @classmethod
     def validate_non_empty_string(cls, value: str) -> str:
@@ -42,4 +49,11 @@ class Settings(BaseSettings):
         if self.chunk_overlap >= self.chunk_size:
             raise ValueError("chunk_overlap must be smaller than chunk_size.")
 
+        if self.rerank_candidates < self.top_k:
+            raise ValueError("rerank_candidates must be at least top_k.")
+
         return self
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024

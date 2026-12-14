@@ -9603,3 +9603,77 @@ başka bir kullanıcıda var olup olmadığını da açığa çıkarmaz.
 
 Konuşma yönetimi API'si hazırdır. Sıradaki adım bu endpoint'leri web
 arayüzündeki konuşma geçmişi paneline bağlamaktır.
+
+---
+
+# 40. V1.0 DOKÜMAN KÜTÜPHANESİ, HİBRİT RAG VE ŞEFFAF AGENT
+
+API sözleşmesinin tamamı `docs/V1_PLAN.md` içindedir; bu bölüm mimariyi özetler.
+
+## Kalıcı Doküman Kütüphanesi
+
+- `Document` (id, user_id, filename, stored_path, page_count, chunk_count,
+  size_bytes, created_at) ve `DocumentChunk` (document_id, chunk_index,
+  page_number, text, embedding) tabloları eklendi. Embedding'ler float32 byte
+  dizisi olarak saklanır (JSON listesine göre yaklaşık 4 kat küçük).
+- `DocumentService.ingest` akışı: içerik tipi + `%PDF` imzası + boyut kontrolü
+  (`MAX_UPLOAD_MB`, aşımda 413) → `PDFLoader.load_pages` ile sayfa bazlı metin →
+  `TextChunker` (karakter tabanlı, `CHUNK_SIZE`/`CHUNK_OVERLAP`, chunk'lar sayfa
+  sınırını asla geçmez) → 100'lük gruplar halinde embedding
+  (`asyncio.to_thread` ile event loop bloklanmaz) → dosya
+  `UPLOAD_DIR/<user_id>/<uuid>.pdf` altına yazılır → satırlar kaydedilir.
+  Metin çıkarılamayan PDF 400 ile reddedilir. Veritabanı yazımı başarısız olursa
+  dosya geri silinir.
+- `DocumentRepository` her sorguyu `user_id` ile filtreler; başka kullanıcının
+  dokümanı "yok" (404) gibi davranır.
+- Eski SQLite veritabanları için `apply_lightweight_migrations`, `messages`
+  tablosuna eksikse `meta` kolonunu idempotent biçimde ekler.
+
+## Hibrit Retrieval Pipeline'ı
+
+`HybridRetriever.retrieve(user_id, question, document_ids)`:
+
+1. Kapsamdaki chunk'lar yüklenir. BM25 ve FAISS indeksleri
+   `(user_id, doküman id'leri, en büyük chunk id, chunk sayısı)` anahtarıyla
+   küçük bir LRU cache'te tutulur; yeni yükleme/silme anahtarı değiştirir.
+2. Lexical: `services/bm25.py` içindeki Okapi BM25 (k1=1.5, b=0.75). Tokenizer
+   Türkçe I/İ/ı harflerini ve aksanları normalize eder ("ozet" ≈ "özet").
+3. Dense: `VectorStore` normalize edilmiş vektörlerle `IndexFlatIP` kullanır,
+   yani skor cosine benzerliğidir. Query embedding alınamazsa yalnız BM25 ile
+   devam edilir.
+4. Reciprocal Rank Fusion (k=60) iki sıralamayı birleştirir.
+5. İlk `RERANK_CANDIDATES` aday `LLMReranker` ile 0-10 arası puanlanır
+   (JSON çıktı toleranslı ayrıştırılır). LLM hatası veya bozuk çıktıda fused
+   sıra korunur. `ENABLE_LLM_RERANK=false` bu adımı kapatır.
+6. İlk `TOP_K` pasaj `RetrievedChunk` olarak döner.
+
+## Tool'lar
+
+- `search_documents(question, document_ids?)`: hibrit retrieval + numaralı
+  pasajlarla cevap prompt'u; çıktı `{"answer", "sources"}`. Kullanıcının
+  seçtiği kapsam kesin sınırdır; LLM'in istediği id'ler bu kapsamla kesiştirilir.
+- `document_analysis(instruction, document_id?)`: kütüphanedeki chunk'lar
+  üzerinde map-reduce. Chunk'lar en fazla `ANALYSIS_MAX_GROUPS` gruba
+  birleştirilir; LLM çağrı sayısı sınırlıdır.
+- `list_documents()`: kullanıcının kütüphanesi.
+- Eski `pdf_qa` tool'u (her istekte yeniden embedding üretiyordu) kaldırıldı.
+  `Context.pdf_path` yerine `Context.document_ids` (istek kapsamı) kullanılır.
+- Brain prompt'u kütüphane listesini, istek kapsamını, tool seçim kurallarını,
+  kullanıcının dilinde cevap verme ve `[n]` atıflarını koruma kuralını içerir.
+
+## Şeffaflık Sözleşmesi
+
+- `Orchestrator` her tool çağrısını `AgentStep(tool, arguments, success,
+  summary)` olarak kaydeder. Bilinmeyen tool, geçersiz argüman veya tool
+  içinde fırlayan exception isteği düşürmez; başarısız adım olarak kaydedilir
+  ve hata LLM'e geri beslenir.
+- `SourceCollector` atıf numaralarını tek bir çalıştırma boyunca tekil tutar:
+  ilk arama kendi numaralarını korur, sonraki aramaların kaynakları ve cevap
+  metnindeki `[n]` işaretleri LLM'e gösterilmeden önce yeniden numaralanır.
+  Böylece final cevaptaki atıflar `sources` listesiyle eşleşir.
+- `AgentResponse` = `response` + `sources` + `steps`. Asistan mesajları
+  `Message.meta` içinde `{"sources": [...], "steps": [...]}` olarak saklanır ve
+  `GET /conversations/{session_id}` her mesajda bu alanları döndürür.
+- Konuşma başlığı ilk kullanıcı mesajının en fazla 60 karakteridir.
+- `GET /health` → `{"status": "ok", "version": "1.0.0"}`; sürüm yalnız
+  `config/version.py` içinde tanımlıdır.

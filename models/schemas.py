@@ -1,9 +1,13 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
+
+from models.agent_trace import AgentStep, SourceReference
+from models.document_schemas import DocumentResponse
 
 
 class AskRequest(BaseModel):
     message: str
     session_id: str | None = None
+    document_ids: list[int] = Field(default_factory=list)
 
     @field_validator("message")
     @classmethod
@@ -25,3 +29,6 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     response: str
     session_id: str
+    sources: list[SourceReference] = Field(default_factory=list)
+    steps: list[AgentStep] = Field(default_factory=list)
+    documents: list[DocumentResponse] = Field(default_factory=list)

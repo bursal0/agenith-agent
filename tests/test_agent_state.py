@@ -15,7 +15,7 @@ from models.tool_result import ToolResult
 def test_agent_run_state_tracks_tool_executions() -> None:
     state = AgentRunState(session_id="session-1")
     execution = ToolExecution(
-        tool_call=ToolCall(name="pdf_qa", arguments={"question": "Ana fikir?"}),
+        tool_call=ToolCall(name="search_documents", arguments={"question": "Ana fikir?"}),
         tool_result=ToolResult(success=True, output="RAG"),
     )
 

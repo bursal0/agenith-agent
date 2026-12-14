@@ -87,3 +87,78 @@ def test_memory_window_does_not_delete_older_database_messages(tmp_path) -> None
     ]
     assert conversation is not None
     assert len(conversation.messages) == 3
+
+
+def test_store_titles_conversations_and_persists_assistant_meta(tmp_path) -> None:
+    from models.agent_trace import AgentStep, SourceReference
+
+    session_factory, alice_id, _ = build_store(tmp_path / "agenith-test.db")
+    store = SQLAlchemyConversationStore(session_factory)
+    long_question = "Bu raporda   gelir artışı hakkında ne söyleniyor? " * 3
+    asyncio.run(
+        store.append(
+            alice_id,
+            "meta-session",
+            [
+                ConversationMessage(role=MessageRole.USER, content=long_question),
+                ConversationMessage(
+                    role=MessageRole.ASSISTANT,
+                    content="Gelir arttı [1].",
+                    sources=[
+                        SourceReference(
+                            index=1,
+                            document_id=3,
+                            filename="rapor.pdf",
+                            page=4,
+                            snippet="gelir",
+                            score=0.7,
+                        )
+                    ],
+                    steps=[
+                        AgentStep(
+                            tool="search_documents",
+                            arguments={"question": "gelir"},
+                            success=True,
+                            summary="1 passages retrieved",
+                        )
+                    ],
+                ),
+            ],
+        )
+    )
+
+    with session_factory() as session:
+        conversation = ConversationRepository(session).get_by_session_for_user(
+            "meta-session",
+            alice_id,
+        )
+
+    assert conversation is not None
+    assert len(conversation.title) <= 60
+    assert conversation.title.startswith("Bu raporda gelir artışı hakkında")
+    assert conversation.title.endswith("…")
+    user_row, assistant_row = conversation.messages
+    assert user_row.meta is None
+    assert assistant_row.meta["sources"][0]["page"] == 4
+    assert assistant_row.meta["steps"][0]["tool"] == "search_documents"
+
+
+def test_short_first_message_is_used_verbatim_as_title(tmp_path) -> None:
+    session_factory, alice_id, _ = build_store(tmp_path / "agenith-test.db")
+    store = SQLAlchemyConversationStore(session_factory)
+
+    asyncio.run(
+        store.append(
+            alice_id,
+            "short-session",
+            [ConversationMessage(role=MessageRole.USER, content="  Merhaba\n dünya ")],
+        )
+    )
+
+    with session_factory() as session:
+        conversation = ConversationRepository(session).get_by_session_for_user(
+            "short-session",
+            alice_id,
+        )
+
+    assert conversation.title == "Merhaba dünya"

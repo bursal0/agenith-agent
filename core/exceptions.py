@@ -32,3 +32,15 @@ class InvalidAccessTokenError(Exception):
 
 class ConversationNotFoundError(Exception):
     pass
+
+
+class DocumentNotFoundError(Exception):
+    pass
+
+
+class InvalidDocumentError(Exception):
+    """Raised when an uploaded file is not an acceptable, readable PDF."""
+
+
+class DocumentTooLargeError(Exception):
+    pass

@@ -65,3 +65,32 @@ def test_email_must_be_unique_in_the_database(tmp_path) -> None:
             session.rollback()
         else:
             raise AssertionError("The database accepted a duplicate email.")
+
+
+def test_create_all_tables_adds_meta_column_to_an_old_messages_table(tmp_path) -> None:
+    from sqlalchemy import inspect, text
+
+    engine = create_database_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE messages (id INTEGER PRIMARY KEY, "
+                "conversation_id INTEGER, role VARCHAR(20), content VARCHAR, "
+                "created_at DATETIME)"
+            )
+        )
+        connection.execute(
+            text("INSERT INTO messages (conversation_id, role, content) VALUES (1, 'user', 'eski')")
+        )
+
+    create_all_tables(engine)
+    create_all_tables(engine)  # idempotent
+
+    columns = {column["name"] for column in inspect(engine).get_columns("messages")}
+    assert "meta" in columns
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT content, meta FROM messages")).one() == (
+            "eski",
+            None,
+        )
+    assert {"documents", "document_chunks"} <= set(inspect(engine).get_table_names())

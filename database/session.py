@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from database.models import Base
@@ -31,3 +31,20 @@ def create_all_tables(engine: Engine) -> None:
     This bootstrap helper is adequate before schema migrations are introduced.
     """
     Base.metadata.create_all(engine)
+    apply_lightweight_migrations(engine)
+
+
+def apply_lightweight_migrations(engine: Engine) -> None:
+    """Upgrade databases created by older versions in an idempotent way.
+
+    ``create_all`` creates missing tables but never adds columns to tables
+    that already exist, so new nullable columns are added here explicitly.
+    """
+    inspector = inspect(engine)
+    if "messages" not in inspector.get_table_names():
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("messages")}
+    if "meta" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE messages ADD COLUMN meta JSON"))
