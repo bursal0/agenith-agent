@@ -1,0 +1,16 @@
+services:
+  agenith:
+    build: .
+    image: agenith:1.0.0
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite:////app/data/agenith.db
+      UPLOAD_DIR: /app/data/uploads
+    ports:
+      - "8000:8000"
+    volumes:
+      - agenith-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  agenith-data:
