@@ -252,9 +252,9 @@ button.cite:active { transform: translateY(1px); }
 .auth-specimen {
   max-width: 34rem; margin-top: var(--space-2);
   padding: var(--space-5) var(--space-5) var(--space-4);
-  border-left: 2px solid var(--accent);
-  background: linear-gradient(90deg, var(--accent-wash), transparent 70%);
-  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  border: 1px solid var(--line);
+  background: var(--accent-wash);
+  border-radius: var(--radius-m);
 }
 .specimen-text { font-family: var(--font-read); font-size: 1.1875rem; line-height: 1.6; color: var(--ink); }
 .cite-static { font-size: 0.6em; }
@@ -557,8 +557,8 @@ body.library-open .library-toggle { background: var(--bg-sunk); color: var(--ink
 .source:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .source.is-flash { animation: source-flash 1.6s var(--ease); }
 @keyframes source-flash {
-  0%, 35% { background: var(--accent-wash); box-shadow: inset 3px 0 0 var(--accent); }
-  100% { background: transparent; box-shadow: inset 3px 0 0 transparent; }
+  0%, 35% { background: var(--accent-wash); }
+  100% { background: transparent; }
 }
 .source-num {
   display: grid; place-items: center;
