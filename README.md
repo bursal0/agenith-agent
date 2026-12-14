@@ -22,9 +22,14 @@ Agenith is built around a simple principle: an AI application should not treat e
 - Direct-response flow for general requests.
 - PDF question answering with chunking, Gemini embeddings, and FAISS retrieval.
 - Whole-document analysis with chunk-level reasoning and final synthesis.
+- Multi-step native tool-calling with bounded agent execution.
+- SQLite-backed conversation memory isolated per authenticated user.
+- SQLite persistence with Argon2 password hashing and JWT authentication.
+- HttpOnly-cookie authentication for registration, login, logout, and protected agent requests.
+- Authenticated conversation list, detail, and delete endpoints.
 - Safe temporary upload lifecycle and structured HTTP error handling.
 - Minimal web interface and OpenAPI documentation.
-- 15 automated tests that run without consuming Gemini API quota.
+- 54 automated tests that run without consuming Gemini API quota.
 
 ## Architecture
 
@@ -52,7 +57,7 @@ The complete design contract lives in [`mdFile/ARCHITECTURE_SPECIFICATION.md`](m
 
 ## Tech Stack
 
-Python 3.12 · FastAPI · Gemini · Pydantic · pypdf · FAISS · NumPy · Vanilla JavaScript · pytest
+Python 3.12 · FastAPI · Gemini · Pydantic · SQLAlchemy · SQLite · Argon2 · JWT · pypdf · FAISS · NumPy · Vanilla JavaScript · pytest
 
 ## Quick Start
 
@@ -68,7 +73,12 @@ Add your Gemini credentials to `.env` (never commit this file):
 ```text
 GEMINI_API_KEY=your_gemini_api_key
 EMBEDDING_MODEL_NAME=gemini-embedding-001
+JWT_SECRET_KEY=replace_with_a_random_secret_of_at_least_32_characters
 ```
+
+For production, serve the application over HTTPS and set
+`AUTH_COOKIE_SECURE=true` so browsers never send the authentication cookie over
+an unencrypted connection.
 
 Run the application:
 
@@ -93,8 +103,11 @@ agent/       Brain, routing, orchestration, and tool registry
 api/         FastAPI request and response layer
 config/      Environment-based settings
 core/        Shared abstractions and exceptions
+database/    SQLAlchemy models and database lifecycle helpers
+memory/      Conversation-state storage
 models/      Typed application models
 prompts/     Gemini prompt builders
+repositories/ Database access layer
 services/    LLM, embeddings, PDF, and vector search services
 static/      Web interface
 tests/       Automated test suite
@@ -103,8 +116,8 @@ tools/       Agent tools
 
 ## Roadmap
 
-- Conversation memory
 - Source citations for PDF answers
 - Persistent vector storage
 - New agent tools and multi-document workflows
-- Deployment and authentication
+- Conversation-history web interface
+- Production deployment

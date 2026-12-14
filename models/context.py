@@ -7,6 +7,7 @@ from models.tool_result import ToolResult
 
 class Context(BaseModel):
     user_input: str
+    user_id: int | None = Field(default=None, gt=0)
     session_id: str = Field(default_factory=lambda: str(uuid4()))
     pdf_path: str | None = None
     tool_result: ToolResult | None = None

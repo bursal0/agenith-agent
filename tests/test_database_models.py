@@ -24,7 +24,10 @@ def test_user_conversation_and_messages_are_persisted_with_relationships(
             email="ahmet@example.com",
             password_hash="not-a-real-password-hash",
         )
-        conversation = Conversation(title="Agent tasarımı")
+        conversation = Conversation(
+            session_id="agent-design-session",
+            title="Agent tasarımı",
+        )
         conversation.messages.extend(
             [
                 Message(role="user", content="Agent loop nedir?"),

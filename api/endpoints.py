@@ -1,9 +1,10 @@
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import ValidationError
 
 from agent.orchestrator import Orchestrator
@@ -14,16 +15,23 @@ from core.exceptions import (
     LLMServiceError,
     ToolNotFoundError,
 )
+from database.models import User
 from models.context import Context
 from models.schemas import AskRequest, AskResponse
 
+CurrentUserDependency = Callable[..., User]
 
-def create_router(orchestrator: Orchestrator) -> APIRouter:
+
+def create_router(
+    orchestrator: Orchestrator,
+    get_current_user: CurrentUserDependency,
+) -> APIRouter:
     router = APIRouter()
 
     @router.post("/ask", response_model=AskResponse)
     async def ask(
         message: Annotated[str, Form()],
+        current_user: Annotated[User, Depends(get_current_user)],
         session_id: Annotated[str | None, Form()] = None,
         file: Annotated[UploadFile | None, File()] = None,
     ) -> AskResponse:
@@ -50,6 +58,7 @@ def create_router(orchestrator: Orchestrator) -> APIRouter:
 
             context = Context(
                 user_input=request.message,
+                user_id=current_user.id,
                 session_id=request.session_id or str(uuid4()),
                 pdf_path=str(pdf_path) if pdf_path is not None else None,
             )

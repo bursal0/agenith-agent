@@ -28,3 +28,7 @@ class InvalidCredentialsError(Exception):
 
 class InvalidAccessTokenError(Exception):
     pass
+
+
+class ConversationNotFoundError(Exception):
+    pass

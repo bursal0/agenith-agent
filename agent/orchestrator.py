@@ -25,7 +25,10 @@ class Orchestrator:
 
     async def run(self, context: Context) -> AgentResponse:
         run_state = AgentRunState(session_id=context.session_id)
-        conversation = await self._memory_manager.load(context.session_id)
+        conversation = await self._memory_manager.load(
+            context.user_id,
+            context.session_id,
+        )
 
         while True:
             brain_response = await self._brain.think(
@@ -39,19 +42,21 @@ class Orchestrator:
                 DecisionType.ASK_USER,
             ):
                 run_state.status = RunStatus.COMPLETED
-                conversation.messages.extend(
-                    [
-                        ConversationMessage(
-                            role=MessageRole.USER,
-                            content=context.user_input,
-                        ),
-                        ConversationMessage(
-                            role=MessageRole.ASSISTANT,
-                            content=brain_response.response,
-                        ),
-                    ]
+                new_messages = [
+                    ConversationMessage(
+                        role=MessageRole.USER,
+                        content=context.user_input,
+                    ),
+                    ConversationMessage(
+                        role=MessageRole.ASSISTANT,
+                        content=brain_response.response,
+                    ),
+                ]
+                await self._memory_manager.append(
+                    context.user_id,
+                    context.session_id,
+                    new_messages,
                 )
-                await self._memory_manager.save(conversation)
                 return AgentResponse(response=brain_response.response)
 
             if brain_response.tool_call is None:

@@ -33,6 +33,7 @@ def build_settings() -> Settings:
     return Settings(
         gemini_api_key="test-key",
         embedding_model_name="test-embedding",
+        jwt_secret_key="test-secret-key-that-is-at-least-32-bytes-long",
         chunk_size=30,
         chunk_overlap=5,
         top_k=2,

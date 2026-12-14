@@ -9541,3 +9541,65 @@ UTC zamanı ile günceller. Sohbet listesi bu alana göre azalan sıralanır.
 - HS256 anahtarı UTF-8 olarak en az 32 bayt olmalıdır.
 - Bu aşama auth iş mantığını test eder; JWT secret ayarı, HttpOnly cookie,
   FastAPI endpoint'leri ve `current_user` dependency'si sonraki aşamadadır.
+
+---
+
+# 38. V3 AUTHENTICATED PERSISTENT MEMORY
+
+## HTTP Kimlik Akışı
+
+- `/auth/register` kullanıcıyı oluşturur ve kısa ömürlü JWT'yi HttpOnly
+  cookie olarak yazar.
+- `/auth/login` kullanıcı bilgilerini doğrular ve aynı cookie'yi yeniler.
+- `/auth/logout` cookie'yi tarayıcıdan siler.
+- `/auth/me` ve `/ask`, `get_current_user` dependency'si üzerinden geçerli
+  kullanıcı gerektirir.
+- `/ask`, doğrulanan kullanıcının ID'sini `Context.user_id` alanına aktarır.
+
+## Kalıcı Konuşma Store'u
+
+`SQLAlchemyConversationStore`, `MemoryManager` ile ilişkisel veritabanı
+arasındaki adaptördür. Her konuşma `(user_id, session_id)` ikilisiyle bulunur;
+aynı session ID farklı kullanıcıların mesajlarını birbirine açmaz.
+
+Store bütün mesajları veritabanında tutar ve yeni mesajları sona ekler.
+`MemoryManager` yalnız Brain'e gönderilen görünümü
+`max_conversation_messages` ile sınırlar. Böylece eski mesajlar kalıcı
+geçmişten silinmeden LLM context'i ve token kullanımı kontrol altında tutulur.
+
+## Sonraki Sınır
+
+Kalıcı kayıt altyapısı hazırdır. Konuşmaları listeleme, tek konuşmayı getirme
+ve silme HTTP endpoint'leri ile bunların web arayüzü sonraki aşamadadır.
+
+---
+
+# 39. V3 CONVERSATION MANAGEMENT API
+
+## HTTP Sözleşmesi
+
+- `GET /conversations`, giriş yapmış kullanıcının konuşmalarını
+  `updated_at` alanına göre en yeniden eskiye listeler. Liste yanıtı mesajları
+  içermez; böylece büyüyen geçmiş gereksiz yere taşınmaz.
+- `GET /conversations/{session_id}`, yalnız giriş yapmış kullanıcıya ait olan
+  konuşmayı ve zaman sırasındaki mesajlarını döndürür.
+- `DELETE /conversations/{session_id}`, yalnız giriş yapmış kullanıcıya ait
+  konuşmayı siler. ORM ilişkisi nedeniyle konuşmanın mesajları da birlikte
+  silinir.
+
+## Katmanlar ve Güvenlik
+
+`ConversationRepository` SQLAlchemy sorgularını ve silme işlemini kapsüller.
+`ConversationService` sahiplik kontrolünü, bulunamadı davranışını ve silme
+transaction'ını yönetir. FastAPI router'ı ise service sonucunu HTTP yanıtına
+çevirir.
+
+Detay ve silme sorguları yalnız `session_id` kullanmaz; her zaman doğrulanmış
+`current_user.id` değeriyle birlikte çalışır. Var olmayan konuşma ile başka
+kullanıcıya ait konuşma aynı `404` yanıtını üretir. Böylece API, bir konuşmanın
+başka bir kullanıcıda var olup olmadığını da açığa çıkarmaz.
+
+## Sonraki Sınır
+
+Konuşma yönetimi API'si hazırdır. Sıradaki adım bu endpoint'leri web
+arayüzündeki konuşma geçmişi paneline bağlamaktır.

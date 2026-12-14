@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from core.exceptions import (
     EmailAlreadyRegisteredError,
@@ -56,6 +57,35 @@ def test_register_rejects_an_existing_email(tmp_path) -> None:
 
     with pytest.raises(EmailAlreadyRegisteredError):
         service.register(request)
+
+
+def test_register_maps_a_database_uniqueness_race_to_domain_error(
+    tmp_path,
+) -> None:
+    engine = create_database_engine(f"sqlite:///{tmp_path / 'agenith-test.db'}")
+    create_all_tables(engine)
+    session = create_session_factory(engine)()
+
+    class RacingUserRepository:
+        def get_by_email(self, email: str):
+            return None
+
+        def create(self, email: str, password_hash: str):
+            raise IntegrityError("insert", {}, Exception("unique constraint"))
+
+    service = AuthService(
+        session=session,
+        user_repository=RacingUserRepository(),
+        password_service=PasswordService(),
+    )
+
+    with pytest.raises(EmailAlreadyRegisteredError):
+        service.register(
+            RegisterRequest(
+                email="ahmet@example.com",
+                password="correct-horse-battery-staple",
+            )
+        )
 
 
 def test_authenticate_returns_the_user_for_correct_credentials(tmp_path) -> None:

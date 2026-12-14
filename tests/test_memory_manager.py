@@ -12,7 +12,7 @@ from models.conversation_state import (
 def test_memory_manager_loads_an_empty_state_for_a_new_session() -> None:
     manager = MemoryManager(InMemoryConversationStore(), max_messages=10)
 
-    state = asyncio.run(manager.load("session-1"))
+    state = asyncio.run(manager.load(None, "session-1"))
 
     assert state == ConversationState(session_id="session-1")
 
@@ -26,11 +26,11 @@ def test_memory_manager_saves_an_isolated_copy_of_each_session() -> None:
         ],
     )
 
-    asyncio.run(manager.save(state))
+    asyncio.run(manager.append(None, state.session_id, state.messages))
     state.messages[0].content = "Değiştirildi"
 
-    loaded = asyncio.run(manager.load("session-1"))
-    other_session = asyncio.run(manager.load("session-2"))
+    loaded = asyncio.run(manager.load(None, "session-1"))
+    other_session = asyncio.run(manager.load(None, "session-2"))
 
     assert loaded.messages[0].content == "Merhaba"
     assert other_session.messages == []
@@ -47,8 +47,8 @@ def test_memory_manager_keeps_only_the_configured_recent_messages() -> None:
         ],
     )
 
-    asyncio.run(manager.save(state))
-    loaded = asyncio.run(manager.load("session-1"))
+    asyncio.run(manager.append(None, state.session_id, state.messages))
+    loaded = asyncio.run(manager.load(None, "session-1"))
 
     assert [message.content for message in loaded.messages] == [
         "İkinci",

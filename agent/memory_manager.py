@@ -1,5 +1,5 @@
 from memory.base_conversation_store import ConversationStore
-from models.conversation_state import ConversationState
+from models.conversation_state import ConversationMessage, ConversationState
 
 
 class MemoryManager:
@@ -9,12 +9,25 @@ class MemoryManager:
         self._store = store
         self._max_messages = max_messages
 
-    async def load(self, session_id: str) -> ConversationState:
-        return await self._store.load(session_id)
-
-    async def save(self, state: ConversationState) -> None:
-        state_to_save = state.model_copy(
+    async def load(
+        self,
+        user_id: int | None,
+        session_id: str,
+    ) -> ConversationState:
+        state = await self._store.load(user_id, session_id)
+        return state.model_copy(
             update={"messages": state.messages[-self._max_messages :]},
             deep=True,
         )
-        await self._store.save(state_to_save)
+
+    async def append(
+        self,
+        user_id: int | None,
+        session_id: str,
+        messages: list[ConversationMessage],
+    ) -> None:
+        await self._store.append(
+            user_id,
+            session_id,
+            messages,
+        )

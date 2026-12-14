@@ -10,8 +10,17 @@ class ConversationRepository:
     def __init__(self, session: Session):
         self._session = session
 
-    def create_for_user(self, user_id: int, title: str = "New conversation") -> Conversation:
-        conversation = Conversation(user_id=user_id, title=title)
+    def create_for_user(
+        self,
+        user_id: int,
+        session_id: str,
+        title: str = "New conversation",
+    ) -> Conversation:
+        conversation = Conversation(
+            user_id=user_id,
+            session_id=session_id,
+            title=title,
+        )
         self._session.add(conversation)
         self._session.flush()
         return conversation
@@ -26,6 +35,21 @@ class ConversationRepository:
             .options(selectinload(Conversation.messages))
             .where(
                 Conversation.id == conversation_id,
+                Conversation.user_id == user_id,
+            )
+        )
+        return self._session.scalar(statement)
+
+    def get_by_session_for_user(
+        self,
+        session_id: str,
+        user_id: int,
+    ) -> Conversation | None:
+        statement = (
+            select(Conversation)
+            .options(selectinload(Conversation.messages))
+            .where(
+                Conversation.session_id == session_id,
                 Conversation.user_id == user_id,
             )
         )
@@ -50,3 +74,7 @@ class ConversationRepository:
         conversation.updated_at = utc_now()
         self._session.flush()
         return message
+
+    def delete(self, conversation: Conversation) -> None:
+        self._session.delete(conversation)
+        self._session.flush()

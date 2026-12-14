@@ -45,6 +45,7 @@ def test_conversation_repository_only_returns_a_conversation_to_its_owner(
         conversation_repository = ConversationRepository(session)
         alice_conversation = conversation_repository.create_for_user(
             alice.id,
+            session_id="alice-session",
             title="Alice'in konuşması",
         )
         session.commit()
@@ -69,6 +70,7 @@ def test_adding_a_message_updates_the_conversation_timestamp(tmp_path) -> None:
         conversation_repository = ConversationRepository(session)
         conversation = conversation_repository.create_for_user(
             user.id,
+            session_id="timestamp-session",
             title="Zaman damgası testi",
         )
         conversation.updated_at = datetime(2000, 1, 1, tzinfo=UTC)

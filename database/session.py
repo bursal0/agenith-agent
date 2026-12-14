@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from database.models import Base
 
+SessionFactory = Callable[[], Session]
+
 
 def create_database_engine(database_url: str) -> Engine:
     """Create an engine for a configured database URL.
@@ -18,7 +20,7 @@ def create_database_engine(database_url: str) -> Engine:
     return create_engine(database_url, connect_args=connect_args)
 
 
-def create_session_factory(engine: Engine) -> Callable[[], Session]:
+def create_session_factory(engine: Engine) -> SessionFactory:
     """Create request-scoped SQLAlchemy sessions without expiring saved rows."""
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

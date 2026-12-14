@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.exceptions import EmailAlreadyRegisteredError, InvalidCredentialsError
@@ -30,6 +31,11 @@ class AuthService:
                 password_hash=self._password_service.hash(request.password),
             )
             self._session.commit()
+        except IntegrityError as error:
+            self._session.rollback()
+            raise EmailAlreadyRegisteredError(
+                "An account already uses this email."
+            ) from error
         except Exception:
             self._session.rollback()
             raise
