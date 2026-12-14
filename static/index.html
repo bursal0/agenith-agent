@@ -2,55 +2,206 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="İsteği anlayan, doğru aracı seçen ve yanıt üreten modüler yapay zekâ agenti."
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Belgelerine soru soran, kaynak gösteren ve adımlarını açıklayan modüler yapay zekâ agenti." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f5f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0f14" media="(prefers-color-scheme: dark)" />
+    <meta property="og:title" content="Agenith" />
+    <meta property="og:description" content="Modüler yapay zekâ agenti: hibrit arama, sayfa düzeyinde atıflar, görünür agent adımları." />
+    <meta property="og:type" content="website" />
     <title>Agenith</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d8ff5a'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-family='Georgia,serif' font-size='40' font-weight='700' fill='%2310120d'%3EA%3C/text%3E%3C/svg%3E"
+    />
+    <script>
+      // Apply the saved theme before first paint to avoid a flash.
+      (function () {
+        try {
+          var saved = localStorage.getItem("agenith_theme");
+          if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+        } catch (e) {}
+      })();
+    </script>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js" defer></script>
+    <script type="module" src="/static/js/app.js"></script>
   </head>
   <body>
-    <main class="page-shell">
-      <header class="hero">
-        <div class="brand"><span class="brand-mark">A</span> Agenith</div>
-        <p class="eyebrow">MODULAR AI AGENT</p>
-        <h1>Görevini anlat.<br /><em>Agenith çözer.</em></h1>
-        <p class="hero-copy">
-          İsteğini yaz. Gerektiğinde bir belge ekle. Agenith doğru akışı seçip yanıtı üretsin.
-        </p>
-      </header>
+    <a class="skip-link" href="#composer-input" data-i18n="chat.composerLabel">Mesajın</a>
 
-      <section class="workspace" aria-label="Soru alanı">
-        <form id="ask-form">
-          <label class="field-label" for="message">İsteğin</label>
-          <textarea
-            id="message"
-            name="message"
-            placeholder="Örn. Bu raporu 5 maddede özetle veya Python'da decorator nedir?"
-            required
-          ></textarea>
+    <!-- Boot: shown until /auth/me answers -->
+    <div id="boot" class="boot" aria-hidden="true"><span class="brand-mark brand-mark-lg">A</span></div>
 
-          <div class="form-footer">
-            <label class="file-picker" for="file">
-              <input id="file" name="file" type="file" accept="application/pdf" />
-              <span class="file-icon">+</span>
-              <span id="file-name">Belge ekle <small>opsiyonel</small></span>
-            </label>
-            <button id="submit-button" type="submit">
-              <span>Gönder</span><span aria-hidden="true">↗</span>
+    <!-- ============================================================ Auth -->
+    <main id="auth-view" class="auth" hidden>
+      <section class="auth-intro" aria-labelledby="auth-title">
+        <div class="brand"><span class="brand-mark">A</span><span class="brand-name">Agenith</span></div>
+        <h1 id="auth-title" class="auth-title" data-i18n="auth.title">Belgelerine sor, kaynağıyla yanıt al.</h1>
+        <p class="auth-lede" data-i18n="auth.lede"></p>
+        <figure class="auth-specimen" aria-hidden="true">
+          <p class="specimen-text"><span data-i18n="auth.specimen1"></span><span class="cite cite-static">1</span><span data-i18n="auth.specimen2"></span><span class="cite cite-static">2</span>.</p>
+          <div class="specimen-sources">
+            <span><b>1</b> faaliyet-raporu-2024.pdf <i data-i18n="auth.specimenPage1"></i></span>
+            <span><b>2</b> risk-degerlendirmesi.pdf <i data-i18n="auth.specimenPage2"></i></span>
+          </div>
+        </figure>
+        <ul class="auth-points">
+          <li data-i18n="auth.point1"></li>
+          <li data-i18n="auth.point2"></li>
+          <li data-i18n="auth.point3"></li>
+        </ul>
+      </section>
+
+      <section class="auth-panel" aria-label="Agenith">
+        <div class="auth-card">
+          <div class="tabs" role="tablist" aria-label="Agenith">
+            <button type="button" role="tab" id="tab-login" class="tab" aria-selected="true" aria-controls="auth-form" data-mode="login" data-i18n="auth.login">Giriş yap</button>
+            <button type="button" role="tab" id="tab-register" class="tab" aria-selected="false" aria-controls="auth-form" data-mode="register" tabindex="-1" data-i18n="auth.register">Hesap oluştur</button>
+          </div>
+          <form id="auth-form" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+            <div class="field">
+              <label for="auth-email" data-i18n="auth.email">E-posta</label>
+              <input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" required spellcheck="false" aria-describedby="auth-email-error" />
+              <p id="auth-email-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <label for="auth-password" data-i18n="auth.password">Parola</label>
+                <span id="auth-password-hint" class="field-hint" data-i18n="auth.passwordHint" hidden></span>
+              </div>
+              <input id="auth-password" name="password" type="password" autocomplete="current-password" required aria-describedby="auth-password-hint auth-password-error" />
+              <p id="auth-password-error" class="field-error" hidden></p>
+            </div>
+            <p id="auth-error" class="form-error" role="alert" hidden></p>
+            <button id="auth-submit" class="btn btn-primary btn-block" type="submit" data-i18n="auth.submitLogin">Giriş yap</button>
+          </form>
+        </div>
+        <div class="auth-foot">
+          <button type="button" class="link-btn js-lang-toggle"></button>
+          <button type="button" class="icon-btn js-theme-toggle" data-i18n-label="nav.theme"><span data-icon="moon"></span></button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================================================= App -->
+    <div id="app-view" class="app" hidden>
+      <aside id="sidebar" class="sidebar" aria-label="Agenith">
+        <div class="sidebar-head">
+          <div class="brand"><span class="brand-mark">A</span><span class="brand-name">Agenith</span></div>
+          <button type="button" class="icon-btn sidebar-close" data-i18n-label="nav.closeMenu"><span data-icon="x"></span></button>
+        </div>
+        <button id="new-chat" type="button" class="btn btn-new">
+          <span data-icon="plus" data-size="16"></span><span data-i18n="nav.newChat">Yeni sohbet</span>
+        </button>
+        <nav class="history" aria-labelledby="history-title">
+          <h2 id="history-title" class="section-label" data-i18n="nav.history">Sohbetler</h2>
+          <ul id="conversation-list" class="conversation-list"></ul>
+          <p id="history-empty" class="history-empty" data-i18n="nav.emptyHistory" hidden></p>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="account">
+            <span id="account-avatar" class="avatar" aria-hidden="true"></span>
+            <span id="account-email" class="account-email"></span>
+          </div>
+          <div class="sidebar-tools">
+            <button type="button" class="link-btn js-lang-toggle"></button>
+            <button type="button" class="icon-btn js-theme-toggle" data-i18n-label="nav.theme"><span data-icon="moon"></span></button>
+            <button id="logout" type="button" class="icon-btn" data-i18n-label="nav.logout" data-i18n-title="nav.logout"><span data-icon="logout"></span></button>
+          </div>
+        </div>
+      </aside>
+
+      <main id="main" class="main">
+        <header class="topbar">
+          <button id="open-sidebar" type="button" class="icon-btn only-narrow" data-i18n-label="nav.openMenu"><span data-icon="menu"></span></button>
+          <h1 id="chat-title" class="chat-title"></h1>
+          <button id="toggle-library" type="button" class="btn btn-ghost library-toggle" aria-controls="library" aria-expanded="true">
+            <span data-icon="library" data-size="17"></span><span data-i18n="docs.title">Belgeler</span><span id="library-count" class="count-badge" hidden></span>
+          </button>
+        </header>
+
+        <section id="thread-scroll" class="thread-scroll" tabindex="-1">
+          <div id="empty-state" class="empty" hidden>
+            <span class="brand-mark brand-mark-lg" aria-hidden="true">A</span>
+            <h2 class="empty-title" data-i18n="chat.emptyTitle">Ne öğrenmek istiyorsun?</h2>
+            <p class="empty-lede" data-i18n="chat.emptyLede"></p>
+            <ul class="examples">
+              <li><button type="button" class="example" data-i18n="chat.example1"></button></li>
+              <li><button type="button" class="example" data-i18n="chat.example2"></button></li>
+              <li><button type="button" class="example" data-i18n="chat.example3"></button></li>
+              <li><button type="button" class="example" data-i18n="chat.example4"></button></li>
+            </ul>
+          </div>
+          <ol id="thread" class="thread" aria-live="polite" aria-relevant="additions"></ol>
+        </section>
+
+        <form id="composer" class="composer" novalidate>
+          <div class="composer-meta">
+            <button id="scope-pill" type="button" class="scope-pill" aria-controls="library">
+              <span class="scope-dot" aria-hidden="true"></span><span id="scope-text"></span>
             </button>
+            <button id="scope-clear" type="button" class="icon-btn icon-btn-sm" data-i18n-label="scope.clear" hidden><span data-icon="x" data-size="14"></span></button>
+            <span class="composer-hint" data-i18n="chat.hint"></span>
+          </div>
+          <div class="composer-box">
+            <div id="attachment" class="attachment" hidden>
+              <span data-icon="doc" data-size="16"></span>
+              <span id="attachment-name" class="attachment-name"></span>
+              <span id="attachment-size" class="attachment-size"></span>
+              <button id="attachment-remove" type="button" class="icon-btn icon-btn-sm" data-i18n-label="chat.removeAttachment"><span data-icon="x" data-size="14"></span></button>
+            </div>
+            <label for="composer-input" class="sr-only" data-i18n="chat.composerLabel">Mesajın</label>
+            <textarea id="composer-input" rows="1" data-i18n-placeholder="chat.placeholder" autocomplete="off"></textarea>
+            <div class="composer-actions">
+              <input id="composer-file" type="file" accept="application/pdf,.pdf" class="sr-only" tabindex="-1" />
+              <button id="attach-btn" type="button" class="btn btn-ghost btn-sm" aria-controls="composer-file">
+                <span data-icon="paperclip" data-size="16"></span><span data-i18n="chat.attach">PDF ekle</span>
+              </button>
+              <button id="send-btn" type="submit" class="btn btn-primary btn-send" disabled>
+                <span data-i18n="chat.send">Gönder</span><span data-icon="send" data-size="16"></span>
+              </button>
+            </div>
           </div>
         </form>
-      </section>
+      </main>
 
-      <section id="answer-panel" class="answer-panel" hidden aria-live="polite">
-        <div class="answer-label">YANIT</div>
-        <p id="answer"></p>
-      </section>
+      <aside id="library" class="library" aria-labelledby="library-title">
+        <header class="library-head">
+          <h2 id="library-title" class="library-title"><span data-i18n="docs.title">Belgeler</span> <span id="library-total" class="library-total"></span></h2>
+          <button id="close-library" type="button" class="icon-btn" data-i18n-label="docs.close"><span data-icon="x"></span></button>
+        </header>
+        <label id="dropzone" class="dropzone" for="library-file" tabindex="0" role="button" aria-describedby="dropzone-limit">
+          <input id="library-file" type="file" accept="application/pdf,.pdf" multiple class="sr-only" />
+          <span class="dropzone-icon" data-icon="upload"></span>
+          <span class="dropzone-text"><b data-i18n="docs.drop">PDF'i buraya bırak</b> <span data-i18n="docs.dropOr"></span></span>
+          <span id="dropzone-limit" class="dropzone-limit" data-i18n="docs.limit"></span>
+        </label>
+        <ul id="uploads" class="uploads" aria-live="polite"></ul>
+        <div id="library-scope" class="library-scope">
+          <p id="library-scope-text"></p>
+          <button id="library-clear" type="button" class="link-btn" data-i18n="docs.clearSelection" hidden></button>
+        </div>
+        <ul id="document-list" class="document-list"></ul>
+        <p id="library-empty" class="library-empty" data-i18n="docs.empty" hidden></p>
+      </aside>
 
-      <p id="status" class="status" role="status"></p>
-    </main>
+      <div id="scrim" class="scrim" hidden></div>
+    </div>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <p id="announcer" class="sr-only" aria-live="polite"></p>
+
+    <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <form method="dialog">
+        <h2 id="confirm-title" class="dialog-title"></h2>
+        <p id="confirm-message" class="dialog-message"></p>
+        <div class="dialog-actions">
+          <button id="confirm-cancel" class="btn btn-ghost" value="cancel"></button>
+          <button id="confirm-ok" class="btn btn-danger" value="ok"></button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>
